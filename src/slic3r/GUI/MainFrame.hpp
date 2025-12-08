@@ -254,6 +254,9 @@ public:
 	// Called when closing the application and when switching the application language.
 	void 		shutdown();
 
+    // AI Plugin System
+    void        initializePluginSystem();
+
     Plater*     plater() { return m_plater; }
 
     // BBS

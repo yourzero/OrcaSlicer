@@ -73,6 +73,11 @@
 #endif // _WIN32
 #include <slic3r/GUI/CreatePresetsDialog.hpp>
 
+// AI Plugin System
+#include "Plugins/plugin_system/OrcaSlicerHooks.hpp"
+#include "Plugins/plugin_system/PluginManager.hpp"
+#include "Plugins/ai_plugin/AIPlugin.hpp"
+
 
 namespace Slic3r {
 namespace GUI {
@@ -383,6 +388,9 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     wxToolTip::SetAutoPop(32767);
 
     m_loaded = true;
+
+    // Initialize AI Plugin System
+    initializePluginSystem();
 
     // initialize layout
     m_main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -937,6 +945,15 @@ void MainFrame::update_layout()
 void MainFrame::shutdown()
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "MainFrame::shutdown enter";
+
+    // Shutdown AI Plugin System
+    try {
+        OrcaPlugin::OrcaSlicerIntegration::instance().shutdown();
+        OrcaPlugin::PluginManager::instance().shutdown();
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(warning) << "AI Plugin shutdown error: " << e.what();
+    }
+
     // BBS: backup
     Slic3r::set_backup_callback(nullptr);
 #ifdef _WIN32
@@ -4043,6 +4060,39 @@ std::string MainFrame::get_base_name(const wxString &full_name, const char *exte
 std::string MainFrame::get_dir_name(const wxString &full_name) const
 {
     return boost::filesystem::path(into_u8(full_name)).parent_path().string();
+}
+
+void MainFrame::initializePluginSystem()
+{
+    try {
+        BOOST_LOG_TRIVIAL(info) << "Initializing AI Plugin System...";
+
+        // Get OrcaSlicer data directory
+        std::string data_dir = boost::filesystem::path(
+            Slic3r::data_dir()).string();
+
+        // Initialize the integration layer
+        OrcaPlugin::IntegrationConfig config;
+        config.auto_show_suggestions = true;
+        config.block_on_critical = false;
+        config.max_visible_suggestions = 10;
+
+        if (!OrcaPlugin::OrcaSlicerIntegration::instance().initialize(data_dir, config)) {
+            BOOST_LOG_TRIVIAL(warning) << "Failed to initialize AI Plugin integration";
+            return;
+        }
+
+        // Register the built-in AI plugin
+        auto ai_plugin = std::make_unique<OrcaPlugin::AIPlugin>();
+        if (!OrcaPlugin::PluginManager::instance().registerBuiltinPlugin(std::move(ai_plugin))) {
+            BOOST_LOG_TRIVIAL(warning) << "Failed to register AI plugin";
+        }
+
+        BOOST_LOG_TRIVIAL(info) << "AI Plugin System initialized successfully";
+
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "AI Plugin initialization error: " << e.what();
+    }
 }
 
 

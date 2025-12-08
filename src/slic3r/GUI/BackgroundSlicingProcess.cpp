@@ -37,6 +37,9 @@
 
 #include "slic3r/GUI/Plater.hpp"
 
+// AI Plugin System
+#include "Plugins/plugin_system/OrcaSlicerHooks.hpp"
+
 namespace Slic3r {
 
 bool SlicingProcessCompletedEvent::critical_error() const
@@ -351,6 +354,22 @@ void BackgroundSlicingProcess::thread_proc()
 				exception ? SlicingProcessCompletedEvent::Error : SlicingProcessCompletedEvent::Finished, exception);
 			BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": send SlicingProcessCompletedEvent to main, status %1%")%evt.status();
 			wxQueueEvent(GUI::wxGetApp().mainframe->m_plater, evt.Clone());
+
+			// Notify AI Plugin System about slice completion
+			if (m_state == STATE_FINISHED && !exception) {
+				try {
+					OrcaPlugin::SliceResult plugin_result;
+					plugin_result.success = true;
+
+					// Copy statistics if available
+					// plugin_result.stats.estimated_print_time_seconds = ...
+					// plugin_result.stats.filament_used_mm = ...
+
+					OrcaPlugin::OrcaSlicerIntegration::instance().onPostSlice(plugin_result);
+				} catch (const std::exception& e) {
+					BOOST_LOG_TRIVIAL(warning) << "AI Plugin post-slice notification error: " << e.what();
+				}
+			}
 		}
 		else {
 			//BBS: internal cancel

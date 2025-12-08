@@ -58,6 +58,9 @@
 #include "libslic3r/SLA/SupportPoint.hpp"
 #include "libslic3r/SLA/ReprojectPointsOnMesh.hpp"
 #include "libslic3r/Polygon.hpp"
+
+// AI Plugin System
+#include "Plugins/plugin_system/OrcaSlicerHooks.hpp"
 #include "libslic3r/Print.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/SLAPrint.hpp"
@@ -6764,6 +6767,42 @@ std::vector<size_t> Plater::priv::load_model_objects(const ModelObjectPtrs& mode
     object_list_changed();
 
     this->schedule_background_process();
+
+    // Notify AI Plugin System about model changes
+    try {
+        std::vector<OrcaPlugin::ModelObjectInfo> plugin_objects;
+        for (const auto idx : obj_idxs) {
+            if (idx < model.objects.size()) {
+                const auto* obj = model.objects[idx];
+                OrcaPlugin::ModelObjectInfo info;
+                info.name = obj->name;
+                info.object_id = static_cast<int>(idx);
+
+                // Get bounding box
+                auto bb = obj->bounding_box_exact();
+                info.bounding_box.min = OrcaPlugin::Vec3(bb.min.x(), bb.min.y(), bb.min.z());
+                info.bounding_box.max = OrcaPlugin::Vec3(bb.max.x(), bb.max.y(), bb.max.z());
+
+                // Get volume info
+                for (const auto* vol : obj->volumes) {
+                    info.features.total_volume_mm3 += vol->mesh().volume();
+                }
+
+                plugin_objects.push_back(info);
+            }
+        }
+
+        if (!plugin_objects.empty()) {
+            OrcaPlugin::PrintSettings settings;
+            // Copy basic settings from current config
+            // settings.layer_height_mm = config.layer_height.value;
+            // ... etc
+
+            OrcaPlugin::OrcaSlicerIntegration::instance().onModelLoaded(plugin_objects, settings);
+        }
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(warning) << "AI Plugin model notification error: " << e.what();
+    }
 
     return obj_idxs;
 }
