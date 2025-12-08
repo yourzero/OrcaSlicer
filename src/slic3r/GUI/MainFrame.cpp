@@ -77,6 +77,7 @@
 // AI Plugin System
 #include "Plugins/plugin_system/OrcaSlicerHooks.hpp"
 #include "Plugins/plugin_system/PluginManager.hpp"
+#include "Plugins/plugin_system/AISuggestionsDialog.hpp"
 #include "Plugins/ai_plugin/AIPlugin.hpp"
 
 
@@ -949,6 +950,10 @@ void MainFrame::shutdown()
 
     // Shutdown AI Plugin System
     try {
+        if (m_ai_suggestions_dialog) {
+            m_ai_suggestions_dialog->Destroy();
+            m_ai_suggestions_dialog = nullptr;
+        }
         OrcaPlugin::OrcaSlicerIntegration::instance().shutdown();
         OrcaPlugin::PluginManager::instance().shutdown();
     } catch (const std::exception& e) {
@@ -2340,6 +2345,16 @@ static wxMenu* generate_help_menu()
     append_menu_item(helpMenu, wxID_ANY, _L("Show Tip of the Day"), _L("Show Tip of the Day"), [](wxCommandEvent&) {
         wxGetApp().plater()->get_dailytips()->open();
         wxGetApp().plater()->get_current_canvas3D()->set_as_dirty();
+        });
+
+    helpMenu->AppendSeparator();
+
+    // AI Suggestions
+    append_menu_item(helpMenu, wxID_ANY, _L("AI Print Suggestions"), _L("Open AI suggestions dialog for print optimization"),
+        [](wxCommandEvent&) {
+            if (wxGetApp().mainframe) {
+                wxGetApp().mainframe->showAISuggestionsDialog();
+            }
         });
 
     // Report a bug
@@ -4094,6 +4109,15 @@ void MainFrame::initializePluginSystem()
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "AI Plugin initialization error: " << e.what();
     }
+}
+
+void MainFrame::showAISuggestionsDialog()
+{
+    if (!m_ai_suggestions_dialog) {
+        m_ai_suggestions_dialog = new OrcaPlugin::AISuggestionsDialog(this);
+    }
+    m_ai_suggestions_dialog->Show();
+    m_ai_suggestions_dialog->Raise();
 }
 
 

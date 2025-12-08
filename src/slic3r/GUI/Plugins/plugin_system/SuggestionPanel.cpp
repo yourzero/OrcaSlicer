@@ -9,6 +9,8 @@
 #include <wx/statline.h>
 #include <algorithm>
 
+#include "slic3r/GUI/I18N.hpp"
+
 namespace OrcaPlugin {
 
 // =============================================================================

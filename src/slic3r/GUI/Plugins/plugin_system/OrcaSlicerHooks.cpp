@@ -14,7 +14,30 @@
 #include <iomanip>
 #include <algorithm>
 
+// OrcaSlicer GUI includes for notifications
+#include "slic3r/GUI/GUI_App.hpp"
+#include "slic3r/GUI/NotificationManager.hpp"
+
 namespace OrcaPlugin {
+
+// Helper to safely push notifications on the main thread
+static void pushNotification(const std::string& text, bool is_warning = false)
+{
+    try {
+        if (Slic3r::GUI::wxGetApp().notification_manager()) {
+            auto level = is_warning
+                ? Slic3r::GUI::NotificationManager::NotificationLevel::WarningNotificationLevel
+                : Slic3r::GUI::NotificationManager::NotificationLevel::RegularNotificationLevel;
+            Slic3r::GUI::wxGetApp().notification_manager()->push_notification(
+                Slic3r::GUI::NotificationType::CustomNotification,
+                level,
+                text
+            );
+        }
+    } catch (...) {
+        // Ignore notification errors
+    }
+}
 
 // =============================================================================
 // Singleton Instance
@@ -117,6 +140,7 @@ void OrcaSlicerIntegration::onModelLoaded(const std::vector<ModelObjectInfo>& ob
     }
 
     BOOST_LOG_TRIVIAL(debug) << "Model loaded event: " << objects.size() << " objects";
+    pushNotification("[AI] Analyzing " + std::to_string(objects.size()) + " loaded model(s)...");
 
     // Update internal state
     {
@@ -143,6 +167,12 @@ void OrcaSlicerIntegration::onModelLoaded(const std::vector<ModelObjectInfo>& ob
     auto ctx = buildContext();
     auto results = PluginManager::instance().dispatchModelChanged(ctx);
     processPluginResults(results);
+
+    // Notification for completion
+    auto suggestions = getSuggestions();
+    if (!suggestions.empty()) {
+        pushNotification("[AI] Analysis complete: " + std::to_string(suggestions.size()) + " suggestion(s) available");
+    }
 }
 
 void OrcaSlicerIntegration::onSettingsChanged(const PrintSettings& settings)
@@ -200,6 +230,7 @@ void OrcaSlicerIntegration::onPostSlice(const SliceResult& result)
     }
 
     BOOST_LOG_TRIVIAL(debug) << "Post-slice event: " << (result.success ? "success" : "failed");
+    pushNotification("[AI] Analyzing slice results...");
 
     // Update internal state
     {
@@ -211,6 +242,19 @@ void OrcaSlicerIntegration::onPostSlice(const SliceResult& result)
     auto ctx = buildContext();
     auto results = PluginManager::instance().dispatchPostSlice(ctx);
     processPluginResults(results);
+
+    // Notification for completion
+    auto suggestions = getSuggestions();
+    if (!suggestions.empty()) {
+        bool has_critical = hasCriticalSuggestions();
+        if (has_critical) {
+            pushNotification("[AI] Post-slice: " + std::to_string(suggestions.size()) +
+                " suggestion(s) - CRITICAL issues found!", true);
+        } else {
+            pushNotification("[AI] Post-slice complete: " + std::to_string(suggestions.size()) +
+                " suggestion(s) available");
+        }
+    }
 }
 
 void OrcaSlicerIntegration::requestAnalysis(PrintGoal goal)
@@ -220,6 +264,17 @@ void OrcaSlicerIntegration::requestAnalysis(PrintGoal goal)
     }
 
     BOOST_LOG_TRIVIAL(info) << "Analysis requested with goal: " << static_cast<int>(goal);
+
+    // Show notification with goal name
+    std::string goal_name;
+    switch (goal) {
+        case PrintGoal::Quality: goal_name = "Quality"; break;
+        case PrintGoal::Speed: goal_name = "Speed"; break;
+        case PrintGoal::Strength: goal_name = "Strength"; break;
+        case PrintGoal::MaterialSaving: goal_name = "Material Saving"; break;
+        default: goal_name = "General"; break;
+    }
+    pushNotification("[AI] Running analysis (goal: " + goal_name + ")...");
 
     // Update goal in settings
     {
@@ -231,6 +286,10 @@ void OrcaSlicerIntegration::requestAnalysis(PrintGoal goal)
     auto ctx = buildContext();
     auto results = PluginManager::instance().requestAnalysis(ctx, goal);
     processPluginResults(results);
+
+    // Notification for completion
+    auto suggestions = getSuggestions();
+    pushNotification("[AI] Analysis complete: " + std::to_string(suggestions.size()) + " suggestion(s)");
 }
 
 // =============================================================================

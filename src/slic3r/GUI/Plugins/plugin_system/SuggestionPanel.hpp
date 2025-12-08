@@ -148,6 +148,7 @@ private:
     void onApplyClicked(wxCommandEvent& event);
     void onDismissClicked(wxCommandEvent& event);
     wxColour getSeverityColor() const;
+    wxString getSeverityLabel() const;
 
     PluginSuggestion m_suggestion;
     ApplySuggestionCallback m_apply_callback;

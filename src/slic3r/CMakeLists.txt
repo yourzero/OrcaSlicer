@@ -631,6 +631,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/Plugins/plugin_system/OrcaSlicerHooks.cpp
     GUI/Plugins/plugin_system/SuggestionPanel.hpp
     GUI/Plugins/plugin_system/SuggestionPanel.cpp
+    GUI/Plugins/plugin_system/AISuggestionsDialog.hpp
+    GUI/Plugins/plugin_system/AISuggestionsDialog.cpp
     GUI/Plugins/ai_plugin/AIPlugin.hpp
     GUI/Plugins/ai_plugin/AIPlugin.cpp
     GUI/Plugins/ai_plugin/HttpClient.hpp

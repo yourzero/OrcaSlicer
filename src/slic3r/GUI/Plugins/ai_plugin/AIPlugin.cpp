@@ -503,7 +503,7 @@ PluginResult AIPlugin::offlineSettingsAnalysis(const PluginContext& ctx)
         PluginSuggestion suggestion;
         suggestion.id = generateSuggestionId();
         suggestion.title = "First layer may be too thin";
-        suggestion.description = "First layer height is less than regular layer height, " +
+        suggestion.description = "First layer height is less than regular layer height, "
             "which may cause adhesion issues.";
         suggestion.severity = SuggestionSeverity::Tip;
         suggestion.category = SuggestionCategory::Reliability;

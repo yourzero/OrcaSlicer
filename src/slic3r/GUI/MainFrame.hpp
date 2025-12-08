@@ -42,6 +42,10 @@ class Notebook;
 class wxBookCtrlBase;
 class wxProgressDialog;
 
+namespace OrcaPlugin {
+    class AISuggestionsDialog;
+}
+
 namespace Slic3r {
 
 namespace GUI
@@ -256,6 +260,7 @@ public:
 
     // AI Plugin System
     void        initializePluginSystem();
+    void        showAISuggestionsDialog();
 
     Plater*     plater() { return m_plater; }
 
@@ -384,6 +389,7 @@ public:
     WebViewPanel*         m_webview { nullptr };
     PrinterWebView*       m_printer_view{nullptr};
     wxLogWindow*          m_log_window { nullptr };
+    OrcaPlugin::AISuggestionsDialog* m_ai_suggestions_dialog { nullptr };
     // BBS
     //wxBookCtrlBase*       m_tabpanel { nullptr };
     Notebook*             m_tabpanel{ nullptr };
