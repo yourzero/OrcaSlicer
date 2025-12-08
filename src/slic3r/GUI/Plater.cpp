@@ -6778,15 +6778,10 @@ std::vector<size_t> Plater::priv::load_model_objects(const ModelObjectPtrs& mode
                 info.name = obj->name;
                 info.object_id = static_cast<int>(idx);
 
-                // Get bounding box
-                auto bb = obj->bounding_box_exact();
-                info.bounding_box.min = OrcaPlugin::Vec3(bb.min.x(), bb.min.y(), bb.min.z());
-                info.bounding_box.max = OrcaPlugin::Vec3(bb.max.x(), bb.max.y(), bb.max.z());
-
-                // Get volume info
-                for (const auto* vol : obj->volumes) {
-                    info.features.total_volume_mm3 += vol->mesh().volume();
-                }
+                // Get bounding box - use raw_bounding_box which is always available
+                BoundingBoxf3 bb = obj->raw_bounding_box();
+                info.bounding_box.min = OrcaPlugin::Vec3(bb.min(0), bb.min(1), bb.min(2));
+                info.bounding_box.max = OrcaPlugin::Vec3(bb.max(0), bb.max(1), bb.max(2));
 
                 plugin_objects.push_back(info);
             }
@@ -6794,10 +6789,6 @@ std::vector<size_t> Plater::priv::load_model_objects(const ModelObjectPtrs& mode
 
         if (!plugin_objects.empty()) {
             OrcaPlugin::PrintSettings settings;
-            // Copy basic settings from current config
-            // settings.layer_height_mm = config.layer_height.value;
-            // ... etc
-
             OrcaPlugin::OrcaSlicerIntegration::instance().onModelLoaded(plugin_objects, settings);
         }
     } catch (const std::exception& e) {
