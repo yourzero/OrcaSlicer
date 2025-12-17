@@ -1841,7 +1841,7 @@ int CLI::run(int argc, char **argv)
     }
 
     auto load_config_file = [config_substitution_rule](const std::string& file, DynamicPrintConfig& config, std::string& config_type,
-                                std::string& config_name, std::string& filament_id, std::string& config_from) {
+                                std::string& config_name, std::string& filament_id, std::string& config_from, const std::string& expected_type = "") {
         if (! boost::filesystem::exists(file)) {
             boost::nowide::cerr << __FUNCTION__<< ": can not find setting file: " << file << std::endl;
             return CLI_FILE_NOTFOUND;
@@ -1863,6 +1863,11 @@ int CLI::run(int argc, char **argv)
             if (from_iter != key_values.end()) {
                 config_from = from_iter->second;
             }
+            // If 'from' field is missing, default to 'user' for external config files
+            if (config_from.empty()) {
+                config_from = "user";
+                BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": 'from' field missing in " << file << ", defaulting to 'user'";
+            }
             if ((config_from != "system")&&(config_from != "User")&&(config_from != "user")) {
                 boost::nowide::cerr <<__FUNCTION__ << boost::format(":file %1%'s from %2% unsupported") % file % config_from;
                 return CLI_CONFIG_FILE_ERROR;
@@ -1872,11 +1877,18 @@ int CLI::run(int argc, char **argv)
             if (type_iter != key_values.end()) {
                 config_type = type_iter->second;
             }
-            if (config_type == "machine") {
+            // If 'type' field is missing but expected_type is provided, use it
+            if (config_type.empty() && !expected_type.empty()) {
+                config_type = expected_type;
+                BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": 'type' field missing in " << file << ", using expected type '" << expected_type << "'";
+            }
+            if (config_type == "machine" || config_type == "printer") {
+                config_type = "machine"; // normalize to "machine"
                 //config.set("printer_settings_id", config_name, true);
                 //printer_inherits = config.option<ConfigOptionString>("inherits", true)->value;
             }
-            else if (config_type == "process") {
+            else if (config_type == "process" || config_type == "print") {
+                config_type = "process"; // normalize to "process"
                 //config.set("print_settings_id", config_name, true);
                 //print_inherits = config.option<ConfigOptionString>("inherits", true)->value;
             }
@@ -1886,7 +1898,7 @@ int CLI::run(int argc, char **argv)
                     filament_id = filament_id_iter->second;
             }
             else {
-                boost::nowide::cerr <<__FUNCTION__ << boost::format(": unknown config type %1% of file %2% in load-settings") % config_type % file;
+                boost::nowide::cerr <<__FUNCTION__ << boost::format(": unknown config type '%1%' of file %2% in load-settings. Expected 'machine', 'process', or 'filament'.") % config_type % file;
                 return CLI_CONFIG_FILE_ERROR;
             }
             config.normalize_fdm();
@@ -2017,14 +2029,14 @@ int CLI::run(int argc, char **argv)
             if (default_filament_file.empty() && !file.empty()) {
                 DynamicPrintConfig  config;
                 std::string config_type, config_name, filament_id, config_from;
-                int ret = load_config_file(file, config, config_type, config_name, filament_id, config_from);
+                int ret = load_config_file(file, config, config_type, config_name, filament_id, config_from, "filament");
                 if (ret) {
                     record_exit_reson(outfile_dir, ret, 0, cli_errors[ret], sliced_info);
                     flush_and_exit(ret);
                 }
 
                 if (config_type != "filament") {
-                    BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": unknown config type %1% of file %2% in load-filaments") % config_type % file;
+                    BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": config type '%1%' of file %2% is not a filament config") % config_type % file;
                     record_exit_reson(outfile_dir, CLI_CONFIG_FILE_ERROR, 0, cli_errors[CLI_CONFIG_FILE_ERROR], sliced_info);
                     flush_and_exit(CLI_CONFIG_FILE_ERROR);
                 }
@@ -2055,14 +2067,14 @@ int CLI::run(int argc, char **argv)
         if (!file.empty()) {
             DynamicPrintConfig  config;
             std::string config_type, config_name, filament_id, config_from;
-            int ret = load_config_file(file, config, config_type, config_name, filament_id, config_from);
+            int ret = load_config_file(file, config, config_type, config_name, filament_id, config_from, "filament");
             if (ret) {
                 record_exit_reson(outfile_dir, ret, 0, cli_errors[ret], sliced_info);
                 flush_and_exit(ret);
             }
 
             if (config_type != "filament") {
-                BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": unknown config type %1% of file %2% in load-filaments") % config_type % file;
+                BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": config type '%1%' of file %2% is not a filament config") % config_type % file;
                 record_exit_reson(outfile_dir, CLI_CONFIG_FILE_ERROR, 0, cli_errors[CLI_CONFIG_FILE_ERROR], sliced_info);
                 flush_and_exit(CLI_CONFIG_FILE_ERROR);
             }
@@ -2337,7 +2349,7 @@ int CLI::run(int argc, char **argv)
                     std::string file = uptodate_filaments[index];
                     DynamicPrintConfig  config;
                     std::string config_type, config_name, filament_id, config_from;
-                    int ret = load_config_file(file, config, config_type, config_name, filament_id, config_from);
+                    int ret = load_config_file(file, config, config_type, config_name, filament_id, config_from, "filament");
                     if (ret) {
                         BOOST_LOG_TRIVIAL(error) << boost::format("load uptodate_filaments %1% fail, index %2%!")%file %index;
                         record_exit_reson(outfile_dir, ret, 0, cli_errors[ret], sliced_info);
@@ -2345,7 +2357,7 @@ int CLI::run(int argc, char **argv)
                     }
 
                     if (config_type != "filament") {
-                        BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": unknown config type %1% of file %2% in load-filaments") % config_type % file;
+                        BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": config type '%1%' of file %2% is not a filament config") % config_type % file;
                         record_exit_reson(outfile_dir, CLI_CONFIG_FILE_ERROR, 0, cli_errors[CLI_CONFIG_FILE_ERROR], sliced_info);
                         flush_and_exit(CLI_CONFIG_FILE_ERROR);
                     }
@@ -2377,14 +2389,14 @@ int CLI::run(int argc, char **argv)
                     }
                     DynamicPrintConfig  config;
                     std::string config_type, config_name, filament_id, config_from;
-                    int ret = load_config_file(system_filament_path, config, config_type, config_name, filament_id, config_from);
+                    int ret = load_config_file(system_filament_path, config, config_type, config_name, filament_id, config_from, "filament");
                     if (ret) {
                         record_exit_reson(outfile_dir, ret, 0, cli_errors[ret], sliced_info);
                         flush_and_exit(ret);
                     }
 
                     if (config_type != "filament") {
-                        BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": unknown config type %1% of file %2% in load-filaments") % config_type % system_filament_path;
+                        BOOST_LOG_TRIVIAL(error) <<__FUNCTION__ << boost::format(": config type '%1%' of file %2% is not a filament config") % config_type % system_filament_path;
                         record_exit_reson(outfile_dir, CLI_CONFIG_FILE_ERROR, 0, cli_errors[CLI_CONFIG_FILE_ERROR], sliced_info);
                         flush_and_exit(CLI_CONFIG_FILE_ERROR);
                     }
